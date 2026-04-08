@@ -1,0 +1,44 @@
+receivers:
+  githubactions:
+    endpoint: 0.0.0.0:19418
+    path: /events
+    secret: ${env:WEBHOOK_SECRET}
+
+  githubactionslog:
+    endpoint: 0.0.0.0:19419
+    path: /events
+    webhook_secret: ${env:WEBHOOK_SECRET}
+    github_auth:
+      token: ${env:GITHUB_TOKEN}
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 256
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+exporters:
+  debug:
+    verbosity: basic
+
+  otlp/apm:
+    endpoint: ${env:APM_SERVER_URL}
+    tls:
+      insecure: true
+
+service:
+  extensions: [health_check, zpages]
+  pipelines:
+    traces:
+      receivers: [githubactions]
+      processors: [batch]
+      exporters: [debug, otlp/apm]
+    logs:
+      receivers: [githubactionslog]
+      processors: [batch]
+      exporters: [debug, otlp/apm]
