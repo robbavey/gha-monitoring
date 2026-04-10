@@ -1,58 +1,4 @@
 services:
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.2
-    container_name: monitoring-es
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - xpack.license.self_generated.type=trial
-      - ES_JAVA_OPTS=-Xms1g -Xmx1g
-    ports:
-      - "9200:9200"
-    volumes:
-      - esdata:/usr/share/elasticsearch/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-
-  kibana:
-    image: docker.elastic.co/kibana/kibana:9.3.2
-    container_name: monitoring-kibana
-    environment:
-      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
-    ports:
-      - "5601:5601"
-    depends_on:
-      elasticsearch:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:5601/api/status || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-
-  apm-server:
-    image: docker.elastic.co/apm/apm-server:9.3.2
-    container_name: monitoring-apm
-    command:
-      - "run"
-      - "-e"
-      - "-E"
-      - "apm-server.host=0.0.0.0:8200"
-      - "-E"
-      - "output.elasticsearch.hosts=[http://elasticsearch:9200]"
-      - "-E"
-      - "apm-server.auth.anonymous.enabled=true"
-      - "-E"
-      - "apm-server.auth.anonymous.allow_service=[*]"
-    ports:
-      - "8200:8200"
-    depends_on:
-      elasticsearch:
-        condition: service_healthy
-
   otel-collector:
     image: reakaleek/otelcol-custom:latest
     platform: linux/amd64
@@ -63,14 +9,8 @@ services:
     environment:
       - WEBHOOK_SECRET=${WEBHOOK_SECRET:-logstash-ci-poc}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-changeme}
-      - APM_SERVER_URL=http://apm-server:8200
+      - ELASTIC_APM_ENDPOINT=${ELASTIC_APM_ENDPOINT}
+      - ELASTIC_API_KEY=${ELASTIC_API_KEY}
     ports:
       - "19418:19418"
       - "19419:19419"
-    depends_on:
-      elasticsearch:
-        condition: service_healthy
-
-volumes:
-  esdata:
-    driver: local

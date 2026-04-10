@@ -4,9 +4,11 @@ Create CI monitoring dashboard with by-value (inline) Lens panels.
 No separate Lens saved objects needed — everything is embedded in the dashboard.
 """
 import json
+import os
 import subprocess
 
-KIBANA = "http://localhost:5601"
+KIBANA = os.environ.get("KIBANA_URL", "http://localhost:5601")
+ELASTIC_API_KEY = os.environ.get("ELASTIC_API_KEY", "")
 DATA_VIEW_ID = "ci-traces"
 
 def make_terms(label, field, size=10, order_col="col-count"):
@@ -164,20 +166,20 @@ dashboard = {
     ]
 }
 
-import tempfile, os
+import tempfile
 ndjson_path = tempfile.mktemp(suffix=".ndjson")
 with open(ndjson_path, "w") as f:
     f.write(json.dumps(dashboard) + "\n")
 
 print(f"Generated 1 dashboard object (by-value panels) in {ndjson_path}")
 
-result = subprocess.run(
-    ["curl", "-s", "-X", "POST",
-     f"{KIBANA}/api/saved_objects/_import?overwrite=true",
-     "-H", "kbn-xsrf: true",
-     "--form", f"file=@{ndjson_path}"],
-    capture_output=True, text=True
-)
+cmd = ["curl", "-s", "-X", "POST",
+       f"{KIBANA}/api/saved_objects/_import?overwrite=true",
+       "-H", "kbn-xsrf: true",
+       "--form", f"file=@{ndjson_path}"]
+if ELASTIC_API_KEY:
+    cmd += ["-H", f"Authorization: ApiKey {ELASTIC_API_KEY}"]
+result = subprocess.run(cmd, capture_output=True, text=True)
 
 resp = json.loads(result.stdout)
 print(json.dumps(resp, indent=2))

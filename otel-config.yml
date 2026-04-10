@@ -27,9 +27,11 @@ exporters:
     verbosity: basic
 
   otlp/apm:
-    endpoint: ${env:APM_SERVER_URL}
+    endpoint: ${env:ELASTIC_APM_ENDPOINT}
+    headers:
+      Authorization: "ApiKey ${env:ELASTIC_API_KEY}"
     tls:
-      insecure: true
+      insecure: false
 
 service:
   extensions: [health_check, zpages]
